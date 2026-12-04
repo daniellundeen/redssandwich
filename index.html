@@ -91,6 +91,7 @@
 
   #bill { position:fixed; left:0; right:0; bottom:0; z-index:50; background:var(--red); color:#fff; box-shadow:0 -4px 18px rgba(0,0,0,.25); transform:translateY(110%); transition:transform .25s ease; }
   #bill.show { transform:none; }
+  #bill:not(.show) { visibility:hidden; transition:transform .25s ease, visibility 0s .25s; }
   .bill-in { max-width:1100px; margin:0 auto; padding:12px 20px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
   .bill-nums { display:flex; gap:22px; flex-wrap:wrap; align-items:baseline; font-weight:600; font-size:15px; }
   .bill-nums b { font-family:'Roboto Slab',serif; }
@@ -114,6 +115,15 @@
   @media (max-width:720px){ .paynow { margin:24px 16px 0; } .pn-head { font-size:21px; } .pn-sub { font-size:15px; } .pn-list li { font-size:13px; } }
   button, .btn, .q, .row.item { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   .q button { user-select:none; -webkit-user-select:none; }
+  .status { display:inline-flex; align-items:center; gap:10px; margin-top:22px; padding:9px 18px; border:2px solid currentColor; border-radius:999px; font-weight:800; font-size:16px; text-decoration:none; letter-spacing:.02em; }
+  .status .dot { width:12px; height:12px; border-radius:50%; background:currentColor; }
+  .status.open { color:#1d7a3a; } .status.open .dot { animation:pulse 2s infinite; }
+  .status.soon { color:#b35c00; } .status.closed { color:var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+  .row.today .n, .row.today .p { color:var(--red); }
+  .row.today .n::after { content:" · Today"; font-size:12px; letter-spacing:.06em; }
+  #special { margin-top:14px; }
+  #special .sp-h { font-weight:800; color:var(--red); text-transform:uppercase; letter-spacing:.06em; font-size:14px; margin-bottom:4px; }
 </style>
 </head>
 <body>
@@ -126,9 +136,10 @@
     <a class="btn btn-line" href="#menu">Menu</a>
     <a class="btn btn-line" href="#visit">Hours &amp; Location</a>
   </div>
+  <a class="status" id="status" href="#visit" hidden><span class="dot"></span><span id="statusText"></span></a>
 </header>
 
-<div class="bar"><span class="blk">Tue – Fri 10:30am – 3:00pm</span><span class="sep">·</span><span class="blk">Sat 10:30am – 2:00pm</span><span class="sep">·</span><span class="blk">Closed Sun &amp; Mon</span></div>
+<div class="bar" id="hoursBar"><span class="blk">Tue – Fri 10:30am – 3:00pm</span><span class="sep">·</span><span class="blk">Sat 10:30am – 2:00pm</span><span class="sep">·</span><span class="blk">Closed Sun &amp; Mon</span></div>
 <div class="paynow">
   <p class="pn-head">No longer cash only!</p>
   <p class="pn-sub">Cash, credit, debit &amp; tap-to-pay accepted</p>
@@ -202,14 +213,17 @@
       <address>2250 Grand Ave<br>Galesburg, IL</address>
       <a class="phone" href="tel:+13093422426">(309) 342-2426</a>
       <p class="note">Call ahead for carryout.</p>
-      <p class="note"><b style="color:var(--red)">Cards welcome.</b> Cash, credit, debit &amp; tap-to-pay.</p>
+      <p class="note"><b style="color:var(--red)">Cards welcome.</b> Cash, credit, debit &amp; <span style="white-space:nowrap">tap-to-pay</span>.</p>
       <div class="dir"><a class="btn btn-solid" href="https://www.google.com/maps/search/?api=1&amp;query=Red%27s+Sandwich+Shop+2250+Grand+Ave+Galesburg+IL" target="_blank" rel="noopener">Get Directions</a></div>
     </div>
     <div>
       <h2>Hours</h2>
+      <div id="hoursTable">
       <div class="row"><span class="n">Tue – Fri</span><span class="d"></span><span class="p">10:30am – 3:00pm</span></div>
       <div class="row"><span class="n">Saturday</span><span class="d"></span><span class="p">10:30am – 2:00pm</span></div>
       <div class="row closed"><span class="n">Sun &amp; Mon</span><span class="d"></span><span class="p">Closed</span></div>
+      </div>
+      <div id="special"></div>
     </div>
   </div>
   <iframe class="map" title="Map to Red's Sandwich Shop" loading="lazy" src="https://www.google.com/maps?q=2250+Grand+Ave,+Galesburg,+IL&amp;output=embed"></iframe>
@@ -266,6 +280,64 @@
     document.getElementById('list').innerHTML=list;
     bill.classList.toggle('show',n>0); document.body.classList.toggle('has-bill',n>0);
   }
+})();
+</script>
+
+<script>
+(function(){
+  var TZ='America/Chicago', DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], FULL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var H=null;
+  function nowCT(){
+    var p={}; new Intl.DateTimeFormat('en-US',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',weekday:'short'})
+      .formatToParts(new Date()).forEach(function(x){p[x.type]=x.value;});
+    return {date:p.year+'-'+p.month+'-'+p.day, dow:DAYS.indexOf(p.weekday), min:(+p.hour%24)*60+(+p.minute)};
+  }
+  function toMin(t){var a=t.split(':');return +a[0]*60+(+a[1]);}
+  function fmt(t){var m=toMin(t),h=Math.floor(m/60)%24,mm=m%60,ap=h<12?'am':'pm';h=h%12||12;return h+':'+(mm<10?'0':'')+mm+ap;}
+  function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+  function dowOf(ds){return new Date(ds+'T12:00:00Z').getUTCDay();}
+  function periods(ds){var s=H.special||{};return (ds in s)?s[ds]:(H.weekly[String(dowOf(ds))]||[]);}
+  function label(ds,today){if(ds===today)return 'today';if(ds===addDays(today,1))return 'tomorrow';return DAYS[dowOf(ds)];}
+  function status(){
+    var el=document.getElementById('status'), tx=document.getElementById('statusText');
+    if(H.businessStatus&&H.businessStatus!=='OPERATIONAL'){el.className='status closed';tx.textContent='Temporarily closed';el.hidden=false;return;}
+    var n=nowCT(), today=periods(n.date), cls='closed', msg='';
+    for(var i=0;i<today.length;i++){var o=toMin(today[i][0]),c=toMin(today[i][1]);
+      if(n.min>=o&&n.min<c){cls=(c-n.min<=30)?'soon':'open';msg=(cls==='soon'?'Closing soon':'Open now')+' · closes '+fmt(today[i][1]);break;}}
+    if(!msg){
+      for(var k=0;k<8&&!msg;k++){var ds=addDays(n.date,k),ps=periods(ds);
+        for(var j=0;j<ps.length;j++){if(k>0||toMin(ps[j][0])>n.min){msg='Closed · opens '+label(ds,n.date)+' '+fmt(ps[j][0]);break;}}}
+      if(H.special&&(n.date in H.special)&&!H.special[n.date].length) msg='Closed today for the holiday'+(msg?' · '+msg.replace('Closed · ',''):'');
+      if(!msg) msg='Closed';
+    }
+    el.className='status '+cls; tx.textContent=msg; el.hidden=false;
+  }
+  function groups(){
+    var order=[2,3,4,5,6,0,1], out=[];
+    order.forEach(function(d){var key=JSON.stringify(H.weekly[String(d)]||[]),last=out[out.length-1];
+      if(last&&last.key===key&&order.indexOf(d)===order.indexOf(last.days[last.days.length-1])+1)last.days.push(d);else out.push({key:key,days:[d],ps:H.weekly[String(d)]||[]});});
+    return out.map(function(g){var a=g.days,name=a.length===1?FULL[a[0]]:a.length===2?DAYS[a[0]]+' & '+DAYS[a[1]]:DAYS[a[0]]+' – '+DAYS[a[a.length-1]];
+      return {name:name,days:a,text:g.ps.length?g.ps.map(function(p){return fmt(p[0])+' – '+fmt(p[1]);}).join(', '):'Closed'};});
+  }
+  function tables(){
+    var n=nowCT(), g=groups(), t='', bar=[];
+    g.forEach(function(x){var today=x.days.indexOf(n.dow)>=0&&!(H.special&&n.date in H.special);
+      t+='<div class="row'+(x.text==='Closed'?' closed':'')+(today?' today':'')+'"><span class="n">'+x.name+'</span><span class="d"></span><span class="p">'+x.text+'</span></div>';
+      bar.push('<span class="blk">'+(x.text==='Closed'?'Closed '+x.name:x.name.replace('Saturday','Sat')+' '+x.text)+'</span>');});
+    document.getElementById('hoursTable').innerHTML=t;
+    document.getElementById('hoursBar').innerHTML=bar.join('<span class="sep">·</span>');
+    var sp=H.special||{}, rows='', end=addDays(n.date,14);
+    Object.keys(sp).sort().forEach(function(ds){if(ds<n.date||ds>end)return;
+      var d=new Date(ds+'T12:00:00Z'), nm=DAYS[d.getUTCDay()]+' '+d.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+      var tx=sp[ds].length?sp[ds].map(function(p){return fmt(p[0])+' – '+fmt(p[1]);}).join(', '):'Closed';
+      rows+='<div class="row'+(ds===n.date?' today':'')+(tx==='Closed'?' closed':'')+'"><span class="n">'+nm+'</span><span class="d"></span><span class="p">'+tx+'</span></div>';});
+    document.getElementById('special').innerHTML=rows?'<p class="sp-h">Holiday hours</p>'+rows:'';
+  }
+  function run(data){H=data;try{tables();}catch(e){}status();}
+  fetch('hours.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(run).catch(function(){
+    run({weekly:{"0":[],"1":[],"2":[["10:30","15:00"]],"3":[["10:30","15:00"]],"4":[["10:30","15:00"]],"5":[["10:30","15:00"]],"6":[["10:30","14:00"]]},special:{}});
+  });
+  setInterval(function(){if(H)status();},60000);
 })();
 </script>
 </body>

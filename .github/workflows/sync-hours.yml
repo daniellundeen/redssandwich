@@ -1,1 +1,37 @@
+name: Sync hours from Google
 
+on:
+  schedule:
+    - cron: "17 10 * * *"   # daily, about 4:17am Central
+  workflow_dispatch:        # "Run workflow" button for an instant update
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get hours from Google
+        env:
+          GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
+          PLACE_ID: ${{ vars.PLACE_ID }}
+          PLACE_QUERY: "Red's Sandwich Shop 2250 Grand Ave Galesburg IL"
+          TIMEZONE: America/Chicago
+        run: python3 scripts/sync_hours.py
+
+      - name: Save hours.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hours.json
+          git commit -m "Sync hours from Google" || echo "No change"
+          git push
+
+      - name: Rebuild site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
