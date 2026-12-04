@@ -112,6 +112,8 @@
   .pn-list { list-style:none; display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:14px; }
   .pn-list li { background:var(--red); color:#fff; font-weight:700; font-size:14px; padding:6px 12px; border-radius:999px; }
   @media (max-width:720px){ .paynow { margin:24px 16px 0; } .pn-head { font-size:21px; } .pn-sub { font-size:15px; } .pn-list li { font-size:13px; } }
+  button, .btn, .q, .row.item { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  .q button { user-select:none; -webkit-user-select:none; }
 </style>
 </head>
 <body>
